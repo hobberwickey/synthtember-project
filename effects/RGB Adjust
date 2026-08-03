@@ -1,0 +1,42 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    vec4 color = texture2D(u_texture, v_texcoord);
+
+    float red_weight = 0.0;
+    float green_weight = 0.0;
+    float blue_weight = 0.0;
+
+    if (u_effect[0] <= 0.1) {
+        red_weight = 1.0;
+    } else if (u_effect[0] <= 0.4) {
+        float t = (u_effect[0] - 0.1) / 0.3;
+        red_weight = 1.0 - t;
+        green_weight = t;
+    } else if (u_effect[0] <= 0.6) {
+        green_weight = 1.0;
+    } else if (u_effect[0] <= 0.9) {
+        float t = (u_effect[0] - 0.6) / 0.3;
+        green_weight = 1.0 - t;
+        blue_weight = t;
+    } else {
+        blue_weight = 1.0;
+    }
+
+    vec3 adjusted_color = vec3(
+        red_weight * color.r,
+        green_weight * color.g,
+        blue_weight * color.b
+    );
+
+    vec3 final_color = mix(color.rgb, adjusted_color, u_effect[1]);
+
+    gl_FragColor = vec4(final_color, color.a);
+}

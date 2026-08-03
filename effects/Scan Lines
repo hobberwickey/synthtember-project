@@ -1,0 +1,28 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    // Sample texture
+    vec4 color = texture2D(u_texture, uv);
+
+    // Line frequency from u_effect[0]
+    float x = pow(u_effect.x, 1.5);
+    float y = pow(u_effect.y, 0.6);
+    float freq = mix(0.0, 300.0, x);
+
+    // Line pattern
+    float line = step(0.5, fract(uv.y * freq));
+
+    // Apply opacity from u_effect[1]
+    vec4 scan_color = mix(color, vec4(0.0, 0.0, 0.0, 1.0), line * y);
+
+    gl_FragColor = scan_color;
+}

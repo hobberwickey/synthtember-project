@@ -1,0 +1,28 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+// RGB to YUV matrix
+mat3 rgb2yuv = mat3(0.2126, 0.7152, 0.0722,
+    -0.09991, -0.33609, 0.43600,
+    0.615, -0.5586, -0.05639);
+
+void main() {
+    vec4 color = texture2D(u_texture, v_texcoord);
+    vec3 rgb = vec3(color.r, color.g, color.b);
+
+    // Convert RGB to YUV
+    vec3 yuv = rgb2yuv * rgb;
+    yuv[0] = u_effect.y;
+
+    // Mix between RGB and YUV based on slider
+    // u_effect[0] goes from 0.0 (RGB) to 1.0 (YUV)
+    vec3 result = mix(rgb, yuv, u_effect.x);
+
+    gl_FragColor = vec4(result, color.a);
+}

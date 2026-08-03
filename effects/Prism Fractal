@@ -1,0 +1,33 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    int depth = int(floor(u_effect[0] * 5.0));
+    if (depth <= 0) {
+        gl_FragColor = texture2D(u_texture, v_texcoord);
+        return;
+    }
+
+    vec2 prism_values = vec2(floor(u_effect[1] * 9.0) + 1.0);
+    vec2 coord = v_texcoord;
+    vec2 base_uv = v_texcoord;
+
+    for (int i = 0; i < 5; i++) {
+        if (i >= depth) break;
+        vec2 grid = floor(coord * prism_values);
+        float odd = mod(grid.x + grid.y, 2.0);
+        if (odd > 0.5) {
+            coord = base_uv;
+        } else {
+            coord = fract(coord * prism_values);
+        }
+    }
+
+    gl_FragColor = texture2D(u_texture, coord);
+}

@@ -1,0 +1,19 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    float pixelateX = u_dimensions[0] * floor(max(u_effect[0] * 30.0, 1.0));
+    float pixelateY = u_dimensions[1] * floor(max(u_effect[1] * 30.0, 1.0));
+    vec2 pixel_coords = vec2(
+        v_texcoord[0] - (v_texcoord[0] - floor(v_texcoord[0]/pixelateX) * pixelateX),
+        v_texcoord[1] - (v_texcoord[1] - floor(v_texcoord[1]/pixelateY) * pixelateY)
+    );
+
+    gl_FragColor = texture2D(u_texture, pixel_coords);
+}

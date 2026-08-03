@@ -1,0 +1,48 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+
+// u_effect.x = horizontal strength
+// u_effect.y = vertical strength
+uniform vec2 u_effect;
+
+void main() {
+
+    float x_intensity = (1.0 - u_effect[0]);
+    float y_intensity = (1.0 - u_effect[1]);
+
+    vec2 centered_uv = vec2(
+        (v_texcoord[0] * x_intensity) + (u_effect[0] / 2.0),
+        (v_texcoord[1] * y_intensity) + (u_effect[1] / 2.0)
+    );
+
+    // Compute direction from center
+    // This lets us push colors outward radially (more "prism-like")
+
+    vec2 center = vec2(0.5, 0.5);
+    vec2 dir = centered_uv - center;
+
+    // Optional: normalize direction for consistent separation
+    // (comment out if you want distance-based stretching instead)
+    //dir = normalize(dir + 1e-5); // avoid divide-by-zero
+
+    // Chromatic offset amount
+    float offset_strength = length(u_effect) * 0.5;
+    // tweak 0.5 → controls how strong the color separation is
+    vec2 offset = dir * offset_strength;
+
+    // Red channel (shift outward)
+    float r = texture2D(u_texture, centered_uv + offset).r;
+
+    // Green channel (center, no shift)
+    float g = texture2D(u_texture, centered_uv).g;
+
+    // Blue channel (shift inward / opposite direction)
+    float b = texture2D(u_texture, centered_uv - offset).b;
+
+    gl_FragColor = vec4(r, g, b, u_opacity);
+}

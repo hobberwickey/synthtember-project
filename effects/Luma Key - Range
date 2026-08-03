@@ -1,0 +1,41 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+
+// --- Luma (perceptual brightness) ---
+float getLuma(vec3 c) {
+    return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+void main() {
+    vec4 color = texture2D(u_texture, v_texcoord);
+
+    float luma = getLuma(color.rgb);
+
+    float low = u_effect[0];
+    float high = u_effect[1];
+
+    // If invalid range → effect OFF (fully opaque)
+    // TODO: could also invert effect here if low > high?
+    if (high <= low) {
+        gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+        return;
+    }
+
+    // Feather for smooth edges
+    float feather = 0.05;
+
+    // Smooth transitions
+    float lowerEdge = smoothstep(low - feather, low + feather, luma);
+    float upperEdge = smoothstep(high - feather, high + feather, luma);
+
+    // Inside range → transparent, outside → opaque
+    float alpha = 1.0 - (lowerEdge - upperEdge);
+
+    gl_FragColor = vec4(color.rgb, alpha * color.a * u_opacity);
+}

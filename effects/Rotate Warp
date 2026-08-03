@@ -1,0 +1,74 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+
+#define PI 3.14159265359
+
+// --- Rotate UV around center ---
+vec2 rotate(vec2 uv, float angle) {
+    vec2 c = uv - 0.5;
+    float s = sin(angle);
+    float co = cos(angle);
+    c = mat2(co, -s, s, co) * c;
+    return c + 0.5;
+}
+
+// --- Spiral warp ---
+vec2 spiralWarp(vec2 uv, float strength) {
+    vec2 c = uv - 0.5;
+    float r = length(c);
+
+    // number of spiral turns (tweak this)
+    float turns = 2.0;
+
+    // rotation increases toward center
+    float angle = strength * turns * 2.0 * PI * (1.0 - r);
+
+    float s = sin(angle);
+    float co = cos(angle);
+
+    c = mat2(co, -s, s, co) * c;
+    return c + 0.5;
+}
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    // ZEROPOINT = 0.05 for dead zone
+    float ZEROPOINT = 0.05;
+    
+    // Dead zone: effect is off below ZEROPOINT
+    float x = smoothstep(ZEROPOINT, 1.0, u_effect.x);
+    float y = smoothstep(ZEROPOINT, 1.0, u_effect.y);
+    
+    // Nonlinear shaping for better feel
+    x = pow(x, 1.5);
+    // y = pow(y, 1.5);
+
+    // -----------------------------
+    // EFFECT 1: global rotation
+    // -----------------------------
+    float angle = x * 2.0 * PI;
+    uv = rotate(uv, angle);
+
+    // -----------------------------
+    // EFFECT 2: spiral warp
+    // -----------------------------
+
+    uv = spiralWarp(uv, y);
+
+    // Sample texture
+    vec4 color = texture2D(u_texture, uv);
+
+    // Optional: discard out-of-bounds
+    // if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+    //     color = vec4(0.0);
+    // }
+
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

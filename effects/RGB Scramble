@@ -1,0 +1,73 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    vec4 color = texture2D(u_texture, v_texcoord);
+
+    // Determine permutation based on u_effect[0]
+    float x = u_effect[0] * 6.0;
+    int p = int(x);
+
+    float r, g, b;
+    if (p == 0) {
+        r = color.r;
+        g = color.g;
+        b = color.b;
+    } else if (p == 1) {
+        r = color.r;
+        g = color.b;
+        b = color.g;
+    } else if (p == 2) {
+        r = color.g;
+        g = color.r;
+        b = color.b;
+    } else if (p == 3) {
+        r = color.g;
+        g = color.b;
+        b = color.r;
+    } else if (p == 4) {
+        r = color.b;
+        g = color.r;
+        b = color.g;
+    } else {
+        r = color.b;
+        g = color.g;
+        b = color.r;
+    }
+
+    vec3 scrambled = vec3(r, g, b); 
+    //channels scrambled according to permutation
+
+    float y = u_effect[1] * 7.0;
+    int q = int(y);
+    vec3 inverted;
+
+    if (q == 0) {
+    inverted = vec3(0.0);
+    } else if (q == 1) {
+    inverted = vec3(1.0,0.0,0.0);
+    } else if (q == 2) {
+    inverted = vec3(0.0,1.0,0.0);
+    } else if (q == 3) {
+    inverted = vec3(0.0,0.0,1.0);
+    } else if (q == 4) {
+    inverted = vec3(1.0,1.0,0.0);
+    } else if (q == 5) {
+    inverted = vec3(1.0,0.0,1.0);
+    } else if (q == 6) {
+    inverted = vec3(0.0,1.0,1.0);
+    } else {
+    inverted = vec3(1.0);
+    }
+
+    vec3 result = mix(scrambled, 1.0 - scrambled, inverted); 
+    //channels inverted according to invert mask
+
+    gl_FragColor = vec4(result, color.a);
+}

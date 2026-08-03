@@ -1,0 +1,46 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+
+// 3D GLASSES EFFECT //////////////////
+// u_effect[0] = channel select (< 0.5 -> RED GREEN, >= 0.5 -> RED BLUE)
+// u_effect[1] = offset separation distance
+
+uniform vec2 u_effect;
+
+void main() {
+    // ZEROPOINT = 0.05 for dead zone
+    float ZEROPOINT = 0.05;
+
+    // Dead zone: effect is off below ZEROPOINT
+    float t = smoothstep(ZEROPOINT, 1.0, u_effect[1]);
+
+    // Nonlinear shaping for better feel
+    t = pow(t, 1.5);
+
+    // Calculate horizontal offset based on normalized strength
+    // Ranges from 0 to ~0.3 for visual separation
+    float offset = t * 0.3;
+
+    // Red channel - shift left
+    vec2 red_coords = vec2(v_texcoord[0] + offset, v_texcoord[1]);
+    float r = texture2D(u_texture, red_coords).r;
+
+    // Green channel - shift right
+    vec2 green_coords = vec2(v_texcoord[0] - offset, v_texcoord[1]);
+    float g = texture2D(u_texture, green_coords).g;
+
+    // Blue channel - shift right
+    vec2 blue_coords = vec2(v_texcoord[0] - offset, v_texcoord[1]);
+    float b = texture2D(u_texture, blue_coords).b;
+
+    //selecting G or B based on Y fader
+    vec3 channel_select = (u_effect[0] > 0.5) ? vec3(1, 0, 1): vec3(1, 1, 0);
+    vec3 result = (u_effect[0] < ZEROPOINT) ? vec3(r, g, b): vec3(r, g, b)*channel_select;
+
+    gl_FragColor = vec4(result, u_opacity);
+}

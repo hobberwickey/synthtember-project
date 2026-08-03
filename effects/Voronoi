@@ -1,0 +1,152 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+uniform float u_elapsed;
+
+/* =========================================================
+   LAYERED VORONOI RIPPLE EFFECT
+
+   u_effect[0] = INTENSITY (0.0-0.05 = off, 0.05-1.0 = subtle to strong ripple)
+   u_effect[1] = TIME SPEED (0.0 = static, 1.0 = fast animation)
+========================================================= */
+
+// --- hash functions ---
+float hash1_2(vec2 x) {
+    return fract(sin(dot(x, vec2(52.127, 61.2871))) * 521.582);
+}
+
+vec2 hash2_2(vec2 x) {
+    return fract(sin(x * mat2(20.52, 24.1994, 70.291, 80.171)) * 492.194);
+}
+
+// --- simple interpolated noise ---
+vec2 noise2_2(vec2 uv) {
+    vec2 f = smoothstep(0.0, 1.0, fract(uv));
+
+    vec2 uv00 = floor(uv);
+    vec2 uv01 = uv00 + vec2(0.0, 1.0);
+    vec2 uv10 = uv00 + vec2(1.0, 0.0);
+    vec2 uv11 = uv00 + 1.0;
+    vec2 v00 = hash2_2(uv00);
+    vec2 v01 = hash2_2(uv01);
+    vec2 v10 = hash2_2(uv10);
+    vec2 v11 = hash2_2(uv11);
+
+    vec2 v0 = mix(v00, v01, f.y);
+    vec2 v1 = mix(v10, v11, f.y);
+    vec2 v = mix(v0, v1, f.x);
+
+    return v;
+}
+
+// --- rotate function ---
+vec2 rotate(vec2 point, float deg) {
+    float s = sin(deg);
+    float c = cos(deg);
+    return mat2(s, c, -c, s) * point;
+}
+
+// --- cell center from point on the grid ---
+vec2 voronoiPointFromRoot(vec2 root, float deg) {
+    vec2 point = hash2_2(root) - 0.5;
+    point = rotate(point, deg);
+    point += root + 0.5;
+    return point;
+}
+
+float degFromRootUV(vec2 uv) {
+    return u_elapsed * u_effect[1] * 2.0 * (hash1_2(uv) + 0.2);
+}
+
+// --- voronoi distance ---
+float voronoi(vec2 uv) {
+    vec2 rootUV = floor(uv);
+    float deg = degFromRootUV(rootUV);
+    vec2 pointUV = voronoiPointFromRoot(rootUV, deg);
+
+    vec2 tempRootUV;
+    vec2 tempPointUV;
+    vec2 closestPointUV = pointUV;
+    float minDist = 2.0;
+    float dist = 2.0;
+    for (float x = -1.0; x <= 1.0; x += 1.0) {
+        for (float y = -1.0; y <= 1.0; y += 1.0) {
+            tempRootUV = rootUV + vec2(x, y);
+            deg = u_elapsed * hash1_2(tempRootUV) * u_effect[1] * 2.0;
+            tempPointUV = voronoiPointFromRoot(tempRootUV, deg);
+
+            dist = distance(uv, tempPointUV);
+            if (dist < minDist) {
+                closestPointUV = tempPointUV;
+                minDist = dist;
+            }
+        }
+    }
+
+    return minDist;
+}
+
+// --- layered voronoi noise ---
+float fractVoronoi(vec2 uv, float sizeMul, float alphaMul, int layers) {
+    float noise = 0.0;
+    float size = 1.0;
+    float alpha = 1.0;
+    vec2 uvOffset;
+    for (int i = 0; i < 6; i++) {
+        uvOffset = hash2_2(vec2(size, alpha)) * u_elapsed * 0.5;
+        noise += pow(voronoi((uv + uvOffset) * size) * alpha + 0.05, 5.0);
+        size *= sizeMul;
+        alpha *= alphaMul;
+    }
+
+    noise *= (1.0 - alphaMul) / (1.0 - pow(alphaMul, float(layers)));
+    return noise;
+}
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    // -----------------------------------------------------
+    // CONTROLS
+    // -----------------------------------------------------
+    float intensity = u_effect[0] * 2.0;
+
+    // Effect off if below threshold
+    if (intensity <= 0.05) {
+        gl_FragColor = texture2D(u_texture, uv);
+        return;
+    }
+
+    // Map 0.05-1.0 to parameters
+    float t = (intensity - 0.05) / 0.95;
+    float uvMul = mix(1.0, 3.0, t);
+    float displacementStrength = mix(0.05, 0.30, t);
+    float displacementSize = mix(2.0, 10.0, t);
+    int layers = int(mix(2.0, 4.0, t));
+
+    // -----------------------------------------------------
+    // UV DISPLACEMENT NOISE
+    // -----------------------------------------------------
+    vec2 noise2D = noise2_2(uv * displacementSize) * displacementStrength;
+
+    // -----------------------------------------------------
+    // LAYERED VORONOI RIPPLE
+    // -----------------------------------------------------
+    vec2 rippleUV = uv * uvMul + noise2D;
+    float fractVoro = fractVoronoi(rippleUV, 1.5, 0.9, layers);
+
+    // Use the noise to create displacement
+    vec2 displacement = vec2(fractVoro - 0.5) * 0.1;
+
+    uv += displacement;
+
+    // -----------------------------------------------------
+    vec4 color = texture2D(u_texture, uv);
+
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

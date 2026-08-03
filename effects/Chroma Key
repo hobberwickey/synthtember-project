@@ -1,0 +1,30 @@
+precision mediump float;
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+float PI = 3.14159265358;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+
+vec3 rgb2hsv(vec3 c) {
+    vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+    vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+void main() {
+    vec4 color = texture2D(u_texture, v_texcoord);
+    vec3 hsv = rgb2hsv(vec3(color[0], color[1], color[2]));
+
+    float hue_target = u_effect[0];
+    float hue_dist = min(abs(hsv[0]-hue_target), 1.0 - abs(hsv[0]-hue_target));
+    float hue_opacity = min(cos(hue_dist - PI) * 300.0 + 300.0, 1.0) + (1.0 - u_effect[1]);
+
+    gl_FragColor = vec4(color[0], color[1], color[2], hue_opacity * color[3]);
+}

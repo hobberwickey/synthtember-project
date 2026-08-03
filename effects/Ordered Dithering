@@ -1,0 +1,96 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+
+// u_effect[0] = Dither intensity (0.0-1.0)
+// u_effect[1] = Edge distortion amount (0.0-1.0)
+
+uniform vec2 u_effect;
+
+// Bayer 4x4 threshold values (0-15 scaled to 0-1)
+// Computed without array indexing
+float getBayerThreshold(float x, float y) {
+    // 4x4 Bayer matrix flattened to row-major
+    float idx = mod(y, 4.0) * 4.0 + mod(x, 4.0);
+    
+    // Use if-else chain to avoid array indexing
+    if (idx < 1.0) return 0.0 / 16.0;
+    if (idx < 2.0) return 8.0 / 16.0;
+    if (idx < 3.0) return 2.0 / 16.0;
+    if (idx < 4.0) return 10.0 / 16.0;
+    if (idx < 5.0) return 12.0 / 16.0;
+    if (idx < 6.0) return 4.0 / 16.0;
+    if (idx < 7.0) return 14.0 / 16.0;
+    if (idx < 8.0) return 6.0 / 16.0;
+    if (idx < 9.0) return 3.0 / 16.0;
+    if (idx < 10.0) return 11.0 / 16.0;
+    if (idx < 11.0) return 1.0 / 16.0;
+    if (idx < 12.0) return 9.0 / 16.0;
+    if (idx < 13.0) return 15.0 / 16.0;
+    if (idx < 14.0) return 7.0 / 16.0;
+    if (idx < 15.0) return 13.0 / 16.0;
+    return 5.0 / 16.0;
+}
+
+void main() {
+    // Get original color
+    vec4 color = texture2D(u_texture, v_texcoord);
+    
+    // Edge distortion from luma
+    float luma = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+    
+    // Manual gradient calculation (replaces fwidth)
+    vec2 texelSize = 1.0 / u_dimensions;
+    vec4 colorR = texture2D(u_texture, v_texcoord + vec2(texelSize.x, 0.0));
+    vec4 colorL = texture2D(u_texture, v_texcoord - vec2(texelSize.x, 0.0));
+    vec4 colorT = texture2D(u_texture, v_texcoord + vec2(0.0, texelSize.y));
+    vec4 colorB = texture2D(u_texture, v_texcoord - vec2(0.0, texelSize.y));
+    
+    // Gradient magnitude
+    vec3 diffX = abs(colorR.rgb - colorL.rgb);
+    vec3 diffY = abs(colorT.rgb - colorB.rgb);
+    float edge = max(max(max(diffX.r, diffX.g), diffX.b), max(max(diffY.r, diffY.g), diffY.b));
+    
+    // Calculate threshold from edge
+    float edgeThreshold = log(0.07 / max(edge, 0.001));
+    edgeThreshold = clamp(edgeThreshold, 0.0, 1.0);
+    
+    // Apply edge distortion to UV
+    vec2 distortedUV = v_texcoord;
+    distortedUV += vec2(0.01 * sqrt(luma));
+    
+    // Re-sample with distorted coordinates
+    vec4 distortedColor = texture2D(u_texture, distortedUV);
+    
+    // Gamma correction (sqrt for gamma ~2)
+    vec3 s = sqrt(distortedColor.rgb);
+    
+    // Luma * 8 (weighted for perceptual brightness)
+    float v = dot(s.rgb, vec3(0.299, 0.587, 0.114)) * 8.0;
+    
+    // Get pixel position for Bayer matrix
+    vec2 pixelPos = v_texcoord * u_dimensions;
+    float px = mod(pixelPos.x, 4.0);
+    float py = mod(pixelPos.y, 4.0);
+    
+    // Get threshold from Bayer matrix
+    float threshold = getBayerThreshold(px, py);
+    
+    // Apply dithering based on intensity
+    float ditherIntensity = u_effect[0];
+    
+    // Compare luma against Bayer threshold
+    float bayerDither = (threshold < v) ? 1.0 : 0.0;
+    
+    // Mix between original and dithered based on intensity
+    vec3 result = mix(color.rgb, vec3(bayerDither), ditherIntensity);
+    
+    // Apply edge threshold to create edge-aware dithering
+    result = mix(result, vec3(bayerDither), edgeThreshold * ditherIntensity);
+    
+    gl_FragColor = vec4(result, color.a * u_opacity);
+}

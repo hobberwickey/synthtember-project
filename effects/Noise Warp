@@ -1,0 +1,70 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+uniform float u_time;
+
+/* =========================================================
+   2D NOISE DISPLACEMENT
+
+   u_effect[0] = SCALE (frequency of noise)
+   u_effect[1] = AMPLITUDE (strength of distortion)
+========================================================= */
+
+// --- hash ---
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+// --- smooth noise ---
+float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+
+    // smooth interpolation
+    f = f * f * (3.0 - 2.0 * f);
+
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void main() {
+
+    vec2 uv = v_texcoord;
+
+    // -----------------------------------------------------
+    // CONTROLS
+    // -----------------------------------------------------
+    float fader_x = smoothstep(0.05, 1.0, u_effect[0]);
+    fader_x = pow(fader_x, 1.5);
+    float scale = mix(1.0, 30.0, fader_x);
+
+    float fader_y = smoothstep(0.05, 1.0, u_effect[1]);
+    fader_y = pow(fader_y, 1.5);
+    float amp = fader_y * 0.1;
+
+    // -----------------------------------------------------
+    // NOISE FIELD
+    // -----------------------------------------------------
+    vec2 p = uv * scale + u_time * 0.5;
+
+    float n1 = noise(p);
+    float n2 = noise(p + 100.0); // decorrelate
+
+    vec2 displacement = vec2(n1, n2) - 0.5;
+
+    uv += displacement * amp;
+
+    // -----------------------------------------------------
+    vec4 color = texture2D(u_texture, uv);
+
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

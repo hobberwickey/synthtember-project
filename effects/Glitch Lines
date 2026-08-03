@@ -1,0 +1,37 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+float hash(float n) {
+    return fract(sin(n) * 43758.5453);
+}
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    // Band height from u_effect[1]
+    float band_height = mix(0.005, 0.1, u_effect[1]);
+
+    // Band index
+    float band_index = floor(uv.y / band_height);
+
+    // Random value for this band
+    float random_val = hash(band_index);
+
+    // If glitch intensity triggers this band
+    if (random_val < u_effect[0]) {
+        // Horizontal displacement
+        float displacement = (hash(band_index + 1.0) - 0.5) * u_effect[0] * 0.1;
+        uv.x += displacement;
+    }
+
+    // Sample texture
+    vec4 color = texture2D(u_texture, uv);
+
+    gl_FragColor = color;
+}

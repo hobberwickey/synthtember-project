@@ -1,0 +1,90 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+uniform float u_elapsed;
+
+/* =========================================================
+   TWISTED TUNNEL
+
+   An infinite tunnel effect using rotation and deformation
+   logic from SHADERTOY DEMO. Creates a mesmerizing 
+   perspective-warped tunnel that extends into infinity.
+
+   u_effect[0] = TUNNEL DEPTH (0.0-1.0)
+   u_effect[1] = TWIST AMOUNT (0.0-1.0)
+
+   Based on raymarching concepts from SHADERTOY DEMO
+========================================================= */
+
+// 2D rotation matrix
+vec2 rotate2D(vec2 p, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+}
+
+void main() {
+    vec2 uv = v_texcoord;
+    vec2 centered = uv - vec2(0.5);
+    centered.x *= u_dimensions.x / u_dimensions.y;
+    
+    // Time-based animation
+    float t = u_elapsed * 0.5;
+    
+    // Tunnel parameters
+    float depth = 0.2 + u_effect[0] * 0.8;
+    float twist = u_effect[1] * 6.28318;
+    
+    // Create tunnel effect
+    vec2 p = centered;
+    
+    // Apply progressive twist based on distance from center
+    float dist = length(p);
+    float angle = atan(p.y, p.x);
+    
+    // Spiral twist that increases with depth
+    float spiralAngle = angle + twist * (1.0 - dist) + t;
+    
+    // Radial rings that move inward
+    float rings = sin(dist * 20.0 - t * 3.0) * 0.5 + 0.5;
+    rings = pow(rings, 2.0);
+    
+    // Apply rotation
+    p = rotate2D(p, spiralAngle);
+    
+    // Create tunnel depth illusion
+    float tunnel = 1.0 - dist;
+    tunnel = pow(tunnel, 1.0 + depth);
+    
+    // Warp the texture coordinates
+    vec2 warpedUV = v_texcoord;
+    warpedUV += vec2(
+        sin(p.y * 10.0 + t) * 0.05,
+        cos(p.x * 10.0 + t * 0.7) * 0.05
+    ) * tunnel;
+    
+    // Sample the texture with warped coordinates
+    vec4 color = texture2D(u_texture, warpedUV);
+    
+    // Add tunnel coloring
+    vec3 tunnelColor = vec3(0.2, 0.1, 0.4);
+    vec3 highlightColor = vec3(0.8, 0.6, 1.0);
+    
+    // Mix based on depth
+    vec3 effectColor = mix(tunnelColor, highlightColor, tunnel * rings);
+    
+    // Add vignette for depth
+    float vignette = 1.0 - dist * 1.5;
+    vignette = clamp(vignette, 0.0, 1.0);
+    effectColor *= vignette;
+    
+    // Blend with original
+    vec3 result = mix(color.rgb, effectColor, tunnel * 0.7);
+    
+    gl_FragColor = vec4(result, color.a * u_opacity);
+}

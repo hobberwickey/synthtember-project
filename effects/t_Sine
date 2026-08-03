@@ -1,0 +1,57 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+uniform float u_elapsed;
+
+/* =========================================================
+   TIME BASED SINE DISPLACEMENT
+
+   u_effect[0] = PERIOD / FREQUENCY
+   - 0.0 → long smooth wave
+   - 1.0 → many tight waves
+
+   u_effect[1] = AMPLITUDE
+   - 0.0 → no movement
+   - 1.0 → large displacement
+========================================================= */
+
+const float TIME_RESPONSIVENESS = 20.0;
+const float SPEED_MIN = 0.5;
+const float SPEED_MAX = 5.0;
+const float ZEROPOINT = 0.05; // below this, effect is off
+
+void main() {
+
+    vec2 uv = v_texcoord;
+
+    // Dead zone: effect is off below ZEROPOINT
+    float size = smoothstep(ZEROPOINT, 1.0, u_effect.x);
+    float speed = mix(SPEED_MIN, SPEED_MAX, u_effect.y);
+
+    // Nonlinear shaping for better feel
+    size = pow(size, 1.5);
+    speed = pow(speed, 1.5);
+
+    float time = u_elapsed * speed;
+
+    // -----------------------------------------------------
+    // SINE WAVE (based on X → vertical displacement)
+    // -----------------------------------------------------
+    float offset = sin(uv.x * (1.0/size) - time) * size;
+    // float offset = sin(uv.x - time) * size;
+
+    // apply vertical displacement
+    uv.y += offset;
+
+    // -----------------------------------------------------
+    // Sample texture
+    // -----------------------------------------------------
+    vec4 color = texture2D(u_texture, uv);
+
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

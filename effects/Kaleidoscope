@@ -1,0 +1,51 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+
+#define PI 3.14159265359
+
+// Kaleidoscope v5 
+//u_effect[0] controls number of slices (1-16)
+//u_effect[1] controls rotation
+
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    vec2 c = uv - 0.5;
+    c.x *= u_dimensions.x / u_dimensions.y;
+
+    float r = length(c);
+    float a = atan(c.y, c.x);
+
+    float active = step(0.05, u_effect[0]); //only turns on above 0.05
+
+    // Controls
+    float slices = floor(mix(1.0, 16.0, u_effect[0]));
+    float rotation = PI / 2.0; //rotated 90 degrees to start
+
+    // Apply kaleidoscope symmetry
+    float sector = 2.0 * PI / slices;
+    a = mod(a + rotation, sector);
+    a = abs(a - sector * 0.5);
+    a += 2.0 * PI * u_effect[1]; //u_effect[1] rotates
+
+    vec2 warped = vec2(cos(a), sin(a)) * r;
+
+    uv = warped + 0.5;
+
+    vec4 color = texture2D(u_texture, uv);
+
+    vec3 result = mix(
+        texture2D(u_texture, v_texcoord).rgb,
+        color.rgb,
+        active
+    );
+
+    gl_FragColor = vec4(result, color.a * u_opacity);
+}

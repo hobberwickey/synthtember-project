@@ -1,0 +1,88 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+uniform float u_elapsed;
+
+/* =========================================================
+   LIQUID METAL
+
+   A procedural effect using SDF smooth union to blend 
+   circles that morph over time. Creates organic, metallic
+   blob shapes that flow and merge.
+
+   u_effect[0] = BLOB SIZE (0.0-1.0)
+   u_effect[1] = FLOW SPEED (0.0-1.0)
+
+   Based on raymarching concepts from SHADERTOY DEMO
+========================================================= */
+
+// Smooth minimum for blending SDF shapes
+float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// Circle SDF
+float sdCircle(vec2 p, float r) {
+    return length(p) - r;
+}
+
+void main() {
+    vec2 uv = v_texcoord;
+    vec2 centered = uv - vec2(0.5);
+    centered.x *= u_dimensions.x / u_dimensions.y;
+    
+    // Time-based animation
+    float t = u_elapsed * (0.5 + u_effect[1] * 2.0);
+    
+    // Blob size from parameter
+    float blobSize = 0.1 + u_effect[0] * 0.3;
+    float smoothK = 0.15 + u_effect[0] * 0.1;
+    
+    // Create multiple animated blob positions
+    vec2 p1 = centered - vec2(sin(t * 1.2) * 0.2, cos(t * 0.9) * 0.15);
+    vec2 p2 = centered - vec2(cos(t * 0.8) * 0.25, sin(t * 1.1) * 0.2);
+    vec2 p3 = centered - vec2(sin(t * 0.7 + 2.0) * 0.15, cos(t * 0.6) * 0.25);
+    vec2 p4 = centered - vec2(cos(t * 1.0 + 1.0) * 0.18, sin(t * 0.8) * 0.18);
+    
+    // Calculate SDFs for each blob
+    float d1 = sdCircle(p1, blobSize);
+    float d2 = sdCircle(p2, blobSize * 0.9);
+    float d3 = sdCircle(p3, blobSize * 0.8);
+    float d4 = sdCircle(p4, blobSize * 0.7);
+    
+    // Smoothly blend all blobs together
+    float d = smin(d1, d2, smoothK);
+    d = smin(d, d3, smoothK);
+    d = smin(d, d4, smoothK);
+    
+    // Create metallic shading based on distance
+    float edge = smoothstep(0.02, 0.0, abs(d));
+    
+    // Iridescent color based on position and time
+    vec3 baseColor = vec3(0.7, 0.75, 0.8);
+    vec3 highlight = vec3(1.0, 0.9, 0.95);
+    vec3 shadow = vec3(0.3, 0.35, 0.5);
+    
+    // Fresnel-like effect
+    float fresnel = pow(1.0 - abs(d) * 3.0, 2.0);
+    vec3 color = mix(shadow, baseColor, edge);
+    color = mix(color, highlight, fresnel * edge);
+    
+    // Add subtle color shift
+    color.r += sin(centered.x * 10.0 + t) * 0.1;
+    color.b += cos(centered.y * 10.0 + t * 0.7) * 0.1;
+    
+    // Sample original texture for background
+    vec4 bg = texture2D(u_texture, v_texcoord);
+    
+    // Blend effect with background
+    vec3 result = mix(bg.rgb, color, edge * 0.8);
+    
+    gl_FragColor = vec4(result, bg.a * u_opacity);
+}

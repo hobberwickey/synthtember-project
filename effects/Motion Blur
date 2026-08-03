@@ -1,0 +1,41 @@
+#ifdef GL_ES
+precision mediump float;
+#endif
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+#define PI 3.14159265359
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    // Direction angle from u_effect[0]
+    float angle = u_effect[0] * 2.0 * PI;
+    vec2 blur_dir = vec2(cos(angle), sin(angle));
+
+    // Blur amount from u_effect[1]
+    float blur_amount = u_effect[1];
+
+    // Number of samples
+    int samples = int(mix(1.0, 16.0, blur_amount));
+    vec4 color = vec4(0.0);
+
+    // Sample along blur direction
+    for (int i = 0; i < 16; i++) {
+        if (i >= samples) break;
+
+        float offset = (float(i) - float(samples - 1) / 2.0) / float(samples);
+        vec2 sample_uv = uv + blur_dir * offset * blur_amount * 0.1;
+
+        color += texture2D(u_texture, sample_uv);
+    }
+
+    color /= float(samples);
+
+    gl_FragColor = color;
+}

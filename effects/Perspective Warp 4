@@ -1,0 +1,58 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    // u_effect[0] = perspective strength (0.0 = off, 1.0 = strong)
+    // u_effect[1] = vanishing point X position along the top edge (0.0 = left, 1.0 = right)
+    // VP width is derived from strength (small when strength low, wider when strong).
+    vec2 vp = vec2(u_effect[1], 0.0);
+
+    // Map strength to curve amount and a top-edge width for the vanishing band.
+    float strength = 1.0 + u_effect[0] * 4.0; // controls vertical curvature
+    float vpWidth = mix(0.01, 0.20, u_effect[0]); // top row collapses to this width when full strength
+
+    // normalized vertical coordinate (0 at top, 1 at bottom)
+    float t = clamp(uv.y, 0.0, 1.0);
+
+    // --- Y compression (requirement 4) ---
+    // Make Y compression strongest near the vanishing point horizontally.
+    float hDist = abs(uv.x - vp.x);
+    float hInfluence = 1.0 - smoothstep(0.0, 0.5, hDist); // 1 at vp.x, 0 toward sides
+
+    // Base curved Y: pulls values toward 0 (top) with increasing strength
+    float curvedY = pow(t, strength);
+
+    // Mix based on strength, horizontal influence, and vertical proximity to top (1- t)
+    float yEase = u_effect[0] * hInfluence * (1.0 - t);
+    float warpY = mix(t, curvedY, clamp(yEase, 0.0, 1.0));
+
+    // Ensure bottom remains fixed (t=1 -> warpY=1)
+
+    // --- X compression (requirements 2 & 3) ---
+    // topScale is how much the full 0..1 horizontal range collapses at the top edge
+    float topScale = vpWidth;
+
+    // Ease from top (strong) to bottom (none). Use smoothstep for a smooth falloff.
+    float verticalFactor = smoothstep(1.0, 0.0, t); // 1 at top, 0 at bottom
+    float xEase = verticalFactor * u_effect[0];
+
+    // Interpolate between no compression (1.0) and topScale at the top edge
+    float xScale = mix(1.0, topScale, clamp(xEase, 0.0, 1.0));
+
+    vec2 sampleUV;
+    sampleUV.x = vp.x + (uv.x - vp.x) * xScale;
+    sampleUV.y = warpY;
+
+    sampleUV = clamp(sampleUV, 0.0, 1.0);
+
+    vec4 color = texture2D(u_texture, sampleUV);
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

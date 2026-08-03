@@ -1,0 +1,61 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+
+// u_effect[0] = diameter of the circle (0.05 = off)
+// u_effect[1] = sector size in radians (0.05 = off, 0.5 = PI, 1.0 = 2*PI)
+uniform vec2 u_effect;
+
+#define PI 3.14159265359
+
+void main() {
+    // ZEROPOINT = 0.05 for dead zone
+    float ZEROPOINT = 0.05;
+
+    // Dead zone: effect is off below ZEROPOINT
+    float diameter = smoothstep(ZEROPOINT, 1.0, u_effect[0]);
+    float sector = smoothstep(ZEROPOINT, 1.0, u_effect[1]);
+
+    // Nonlinear shaping for better feel
+    diameter = pow(diameter, 1.5);
+    sector = pow(sector, 1.5);
+
+    // Get original color
+    vec4 color = texture2D(u_texture, v_texcoord);
+
+    // Calculate radius from diameter (0 to ~0.7 to cover full screen)
+    float radius = diameter * 0.7;
+
+    // Sector size in radians (0 to 2*PI)
+    float angle_range = sector * 2.0 * PI;
+
+    // Get center of screen
+    vec2 center = vec2(0.5, 0.5);
+
+    // Calculate position relative to center
+    vec2 pos = v_texcoord - center;
+
+    // Convert to polar coordinates
+    // atan(y, x) returns angle from positive x-axis (3 o'clock)
+    float angle = atan(pos.y, pos.x) + (0.5 * PI);
+    angle += (angle < 0.0)? 2.0 * PI: 0.0;
+
+    // Calculate distance from center
+    float dist = length(pos);
+
+    // Create mask: within radius AND within angle range (clockwise from 12)
+    float radius_mask = step(dist, radius);
+    float angle_mask = step(angle, angle_range);
+
+    // Combine masks
+    float mask = radius_mask * angle_mask;
+
+    // Apply black overlay
+    vec3 result = mix(color.rgb, vec3(0.0), mask);
+
+    gl_FragColor = vec4(result, color.a);
+}

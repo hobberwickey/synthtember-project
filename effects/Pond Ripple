@@ -1,0 +1,64 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+uniform float u_elapsed;
+
+// =========================================================
+// POND RIPPLE EFFECT
+//
+// u_effect[0] = RIPPLE AMOUNT (0.0 = off, 0.05 = subtle, 1.0 = max)
+// u_effect[1] = TIME SPEED (0.0 = normal, 1.0 = 2x faster)
+// u_elapsed is in milliseconds
+// =========================================================
+
+const float BASE_RIPPLE_PERIOD_MS = 5.0;
+const float MIN_RIPPLE_PERIOD_MS = 5.0;
+const float MAX_VISIBLE_WAVES = 8.0;
+const float WAVE_STRENGTH = 0.19;
+const float WAVE_FALLOFF = 1.2;
+const float TIME_RESPONSIVENESS = 20.0;
+const float PI = 3.14159265;
+
+void main() {
+    vec2 uv = v_texcoord;
+    vec2 center = vec2(0.5, 0.5);
+    vec2 offset = uv - center;
+    float dist = length(offset);
+
+    float amount = clamp(u_effect[0], 0.0, 1.0);
+    if (amount <= 0.0) {
+        gl_FragColor = texture2D(u_texture, uv);
+        return;
+    }
+
+    // Time scaled by the second effect fader, using pow for better response.
+    float timeScale = 1.0 + pow(u_effect[1], TIME_RESPONSIVENESS);
+    float timeMs = u_elapsed * timeScale;
+    float timeSec = timeMs * 0.001;
+
+    // More waves visible at higher effect amount.
+    float waveCount = mix(1.0, MAX_VISIBLE_WAVES, amount);
+    float periodMs = mix(BASE_RIPPLE_PERIOD_MS, MIN_RIPPLE_PERIOD_MS, amount);
+    float periodSec = periodMs * 0.001;
+
+    // Moving wave phase; this creates outward motion.
+    float phase = timeSec * (2.0 * PI / periodSec);
+    float ripple = sin(dist * waveCount * 2.0 * PI - phase);
+
+    // Always push outward and avoid inward reverse fisheye behavior.
+    float rippleShape = 0.5 + 0.5 * ripple;
+    float falloff = exp(-dist * WAVE_FALLOFF);
+    float distortion = rippleShape * WAVE_STRENGTH * amount * falloff;
+
+    vec2 direction = offset / max(dist, 0.0001);
+    vec2 displacement = direction * distortion;
+    vec2 newUV = uv + displacement;
+
+    vec4 color = texture2D(u_texture, newUV);
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

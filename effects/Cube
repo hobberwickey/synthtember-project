@@ -1,0 +1,86 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+
+#define PI 3.14159265359
+
+// --- Rotation matrices ---
+mat3 rotY(float a) {
+    float s = sin(a),
+    c = cos(a);
+    return mat3(
+        c, 0.0, -s,
+        0.0, 1.0, 0.0,
+        s, 0.0, c
+    );
+}
+
+mat3 rotX(float a) {
+    float s = sin(a),
+    c = cos(a);
+    return mat3(
+        1.0, 0.0, 0.0,
+        0.0, c, s,
+        0.0, -s, c
+    );
+}
+
+// --- Project direction onto cube face ---
+vec2 sampleCube(vec3 dir) {
+    vec3 ad = abs(dir);
+    vec2 uv;
+
+    // Find dominant axis
+    if (ad.x > ad.y && ad.x > ad.z) {
+        // ±X face
+        uv = dir.zy / ad.x;
+        if (dir.x > 0.0) uv.x = -uv.x;
+    } else if (ad.y > ad.z) {
+        // ±Y face
+        uv = dir.xz / ad.y;
+        if (dir.y > 0.0) uv.y = -uv.y;
+    } else {
+        // ±Z face
+        uv = dir.xy / ad.z;
+        if (dir.z < 0.0) uv.x = -uv.x;
+    }
+
+    // map from [-1,1] → [0,1]
+    return uv * 0.5 + 0.5;
+}
+
+void main() {
+    // -----------------------------
+    // Build view ray from screen
+    // -----------------------------
+    vec2 uv = v_texcoord * 2.0 - 1.0;
+
+    // correct aspect ratio
+    uv.x *= u_dimensions.x / u_dimensions.y;
+
+    float fov = 1.0; // try 0.8–1.5
+    vec3 dir = normalize(vec3(uv * fov, 1.0));
+
+
+    // -----------------------------
+    // Apply cube rotation
+    // -----------------------------
+    float yaw = u_effect[0] * (PI * 2.0);
+    float pitch = u_effect[1] * (PI * 2.0);
+
+    dir = rotY(yaw) * rotX(pitch) * dir;
+
+    // -----------------------------
+    // Sample cube face
+    // -----------------------------
+    vec2 faceUV = sampleCube(dir);
+
+    vec4 color = texture2D(u_texture, faceUV);
+
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

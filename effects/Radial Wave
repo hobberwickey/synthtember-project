@@ -1,0 +1,41 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+#define PI 3.14159265359
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    // Centered coordinates, adjusted for aspect ratio
+    vec2 centered = uv - vec2(0.5);
+    centered.x *= u_dimensions.x / u_dimensions.y;
+
+    // Polar coordinates
+    float angle = atan(centered.y, centered.x);
+    float radius = length(centered);
+
+    // Rotation
+    float rotated_angle = angle + u_effect[1] * 2.0 * PI;
+
+    // Frequency and amplitude scale together
+    float freq = u_effect[0] * 8.0;
+    float amp = u_effect[0] * 0.05;
+
+    // Sine wave displacement
+    float wave = sin(rotated_angle * freq) * amp;
+
+    // Tangential displacement
+    vec2 tangent = vec2(-sin(angle), cos(angle));
+    uv += tangent * wave;
+
+    // Sample texture
+    vec4 color = texture2D(u_texture, uv);
+
+    gl_FragColor = color;
+}

@@ -1,0 +1,36 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+
+#define PI 3.14159265359
+
+void main() {
+    vec2 uv = v_texcoord;
+
+    vec2 c = uv - 0.5;
+    c.x *= u_dimensions.x / u_dimensions.y;
+
+    float r = length(c);
+    float a = atan(c.y, c.x);
+
+    // Controls
+    float radialScale = mix(0.5, 3.0, u_effect[0]);
+    float twist = mix(-6.0, 6.0, u_effect[1]);
+
+    // Apply warp
+    a += twist * r;
+
+    vec2 warped = vec2(
+        a / (2.0 * PI),
+        r * radialScale
+    );
+
+    vec4 color = texture2D(u_texture, fract(warped));
+
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}

@@ -1,0 +1,33 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    vec2 shift_coords = vec2(
+        v_texcoord[0] - u_effect[0],
+        v_texcoord[1] - u_effect[1]
+    );
+
+    // if (shift_coords[0] > 1.0) {
+    // 	shift_coords[0] = shift_coords[0] - 1.0;
+    // }
+
+    // if (shift_coords[1] > 1.0) {
+    // 	shift_coords[1] = shift_coords[1] - 1.0;
+    // }
+
+    if (shift_coords[0] < 0.0) {
+        shift_coords[0] = 1.0 + shift_coords[0];
+    }
+
+    if (shift_coords[1] < 0.0) {
+        shift_coords[1] = 1.0 + shift_coords[1];
+    }
+
+    gl_FragColor = texture2D(u_texture, shift_coords);
+}

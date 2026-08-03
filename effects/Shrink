@@ -1,0 +1,24 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    float scale_x = max(1.0 - u_effect[0], 0.001);
+    float scale_y = max(1.0 - u_effect[1], 0.001);
+
+    vec2 sample_coords = vec2(
+        (v_texcoord.x - 0.5) / scale_x + 0.5,
+        (v_texcoord.y - 0.5) / scale_y + 0.5
+    );
+
+    if (sample_coords.x < 0.0 || sample_coords.x > 1.0 || sample_coords.y < 0.0 || sample_coords.y > 1.0) {
+        gl_FragColor = vec4(0.0);
+    } else {
+        gl_FragColor = texture2D(u_texture, sample_coords);
+    }
+}

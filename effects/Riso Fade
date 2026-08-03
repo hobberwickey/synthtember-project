@@ -1,0 +1,44 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+
+uniform vec2 u_effect;
+
+void main() {
+   
+    float ZEROPOINT = 0.05;  // ZEROPOINT = 0.05 for dead zone
+    float block_scale = 0.001; // size is fixed (smaller value = larger blocks)
+
+    // Dead zone: effect is off below ZEROPOINT
+    float coverage = smoothstep(ZEROPOINT, 1.0, u_effect[0]);
+    float opacity = smoothstep(ZEROPOINT, 1.0, u_effect[1]);
+
+    // Nonlinear shaping for better feel
+    coverage = pow(coverage, 1.5);
+    opacity = pow(opacity, 1.5);
+
+    // Get original color
+    vec4 color = texture2D(u_texture, v_texcoord);
+
+    // Center the grid: offset UV to center, scale, then floor
+    vec2 center = vec2(0.5, 0.5);
+    vec2 centered_uv = v_texcoord - center;
+
+    // Create grid coordinates centered on screen
+    vec2 grid = floor(centered_uv / block_scale);
+
+    // Use X fader as part of seed so changing coverage regenerates pattern
+    float size_seed = u_effect[0] * 100.0;
+
+    // Generate pseudo-random value for each block (includes size for variation)
+    float random = fract(sin(dot(grid + size_seed, vec2(12.9898, 78.233))) * 43758.5453);
+
+    // If random value is below coverage threshold, mask pixel
+    float mask = step(random, coverage);
+
+    gl_FragColor = mix(color, vec4(color.rgb, 1.0-opacity), mask);
+}

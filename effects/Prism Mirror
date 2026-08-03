@@ -1,0 +1,20 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform float u_opacity;
+uniform vec2 u_effect;
+
+void main() {
+    vec2 prism_values = vec2(floor(u_effect[0] * 9.0) + 1.0, floor(u_effect[1] * 9.0) + 1.0);
+
+    // mod of floor with 2.0 gives 0.0 or 1.0 → *2.0-1.0 converts to -1 or 1
+    float xFlip = -1.0 + (mod(floor(v_texcoord[0] * prism_values[0]), 2.0) * 2.0);
+    float yFlip = -1.0 + (mod(floor(v_texcoord[1] * prism_values[1]), 2.0) * 2.0);
+
+    vec2 prism_coords = vec2(fract(v_texcoord[0] * prism_values[0] * xFlip), fract(v_texcoord[1] * prism_values[1] * yFlip));
+
+    gl_FragColor = texture2D(u_texture, prism_coords);
+}

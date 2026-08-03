@@ -1,0 +1,53 @@
+precision mediump float;
+
+varying vec2 v_texcoord;
+uniform sampler2D u_texture;
+
+uniform vec2 u_dimensions;
+uniform mediump float u_opacity;
+uniform vec2 u_effect;
+
+/* =========================================================
+   SINE DISPLACEMENT
+
+   u_effect[0] = PERIOD / FREQUENCY
+   - 0.0 → long smooth wave
+   - 1.0 → many tight waves
+
+   u_effect[1] = AMPLITUDE
+   - 0.0 → no movement
+   - 1.0 → large displacement
+========================================================= */
+
+#define PI 3.14159265359
+
+void main() {
+
+    vec2 uv = v_texcoord;
+
+    // -----------------------------------------------------
+    // FREQUENCY CONTROL
+    // -----------------------------------------------------
+    float freq = mix(0.5, 20.0, u_effect[0]);
+
+    // -----------------------------------------------------
+    // AMPLITUDE CONTROL (in UV space)
+    // scaled by resolution so it's visually consistent
+    // -----------------------------------------------------
+    float amp = u_effect[1] * 0.2;
+
+    // -----------------------------------------------------
+    // SINE WAVE (based on X → vertical displacement)
+    // -----------------------------------------------------
+    float offset = sin(uv.x * freq * 2.0 * PI) * amp;
+
+    // apply vertical displacement
+    uv.y += offset;
+
+    // -----------------------------------------------------
+    // Sample texture
+    // -----------------------------------------------------
+    vec4 color = texture2D(u_texture, uv);
+
+    gl_FragColor = vec4(color.rgb, color.a * u_opacity);
+}
